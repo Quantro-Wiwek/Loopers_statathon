@@ -23,9 +23,9 @@ def render_html_report(df, stats, charts, logs):
     )
     return html_content
 
-# Placeholder: Function to generate charts and return file paths
+# Enhanced function to generate professional charts and return file paths
 def generate_charts(df):
-    """Generate various charts for the dataset based on available columns"""
+    """Generate professional charts for the dataset with enhanced visualization"""
     # Clean up old chart files first
     import glob
     old_charts = glob.glob("*.png")
@@ -37,79 +37,253 @@ def generate_charts(df):
     
     chart_paths = []
     
-    # Set style for better looking plots
-    plt.style.use('default')
+    # Set professional style
+    plt.style.use('seaborn-v0_8')
+    sns.set_palette("husl")
     
     # Get numeric and categorical columns
     numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
     categorical_cols = df.select_dtypes(include=['object']).columns.tolist()
+    date_cols = []
     
-    # Chart 1: Distribution of categorical variables (if any)
+    # Detect date/time columns including month names
+    for col in df.columns:
+        col_lower = col.lower()
+        if any(keyword in col_lower for keyword in ['date', 'time', 'month', 'year', 'day', 'week']):
+            date_cols.append(col)
+        # Check if column contains month names
+        elif df[col].dtype == 'object':
+            sample_values = df[col].dropna().astype(str).str.lower().unique()[:10]
+            months = ['january', 'february', 'march', 'april', 'may', 'june',
+                     'july', 'august', 'september', 'october', 'november', 'december',
+                     'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+            if any(month in ' '.join(sample_values) for month in months):
+                date_cols.append(col)
+    
+    # Chart 1: Enhanced categorical distribution with month ordering
     if categorical_cols:
-        for i, col in enumerate(categorical_cols[:2]):  # Limit to first 2 categorical columns
-            plt.figure(figsize=(8, 6))
+        for i, col in enumerate(categorical_cols[:2]):
+            plt.figure(figsize=(12, 8))
             value_counts = df[col].value_counts()
-            if len(value_counts) <= 10:  # Pie chart for <= 10 categories
-                plt.pie(value_counts.values, labels=value_counts.index, autopct='%1.1f%%')
-                plt.title(f'{col} Distribution')
-            else:  # Bar chart for > 10 categories
-                value_counts.head(10).plot(kind='bar')
-                plt.title(f'Top 10 {col} Distribution')
-                plt.xticks(rotation=45)
+            
+            # Special handling for month data
+            if col in date_cols or any(month in str(value_counts.index).lower() 
+                                    for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun',
+                                                'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
+                # Order months correctly
+                month_order = ['January', 'February', 'March', 'April', 'May', 'June',
+                              'July', 'August', 'September', 'October', 'November', 'December']
+                
+                # Try to reorder if months are detected
+                try:
+                    ordered_counts = []
+                    for month in month_order:
+                        for idx in value_counts.index:
+                            if month.lower() in str(idx).lower() or month[:3].lower() in str(idx).lower():
+                                ordered_counts.append((month, value_counts[idx]))
+                                break
+                    
+                    if ordered_counts:
+                        months, values = zip(*ordered_counts)
+                        plt.figure(figsize=(14, 8))
+                        bars = plt.bar(months, values, color=sns.color_palette("viridis", len(months)))
+                        plt.title(f'{col} Distribution by Month', fontsize=16, fontweight='bold', pad=20)
+                        plt.xlabel('Month', fontsize=14)
+                        plt.ylabel('Count', fontsize=14)
+                        plt.xticks(rotation=45)
+                        
+                        # Add value labels on bars
+                        for bar, value in zip(bars, values):
+                            plt.text(bar.get_x() + bar.get_width()/2, bar.get_height() + max(values)*0.01,
+                                   f'{value:,}', ha='center', va='bottom', fontweight='bold')
+                        
+                        plt.grid(axis='y', alpha=0.3)
+                        chart_path = f'{col.lower().replace(" ", "_")}_monthly_distribution.png'
+                        plt.savefig(chart_path, bbox_inches='tight', dpi=300, facecolor='white')
+                        plt.close()
+                        chart_paths.append(chart_path)
+                        continue
+                except:
+                    pass
+            
+            # Regular categorical chart
+            if len(value_counts) <= 10:
+                colors = sns.color_palette("Set3", len(value_counts))
+                plt.pie(value_counts.values, labels=value_counts.index, autopct='%1.1f%%',
+                       colors=colors, startangle=90)
+                plt.title(f'{col} Distribution', fontsize=16, fontweight='bold', pad=20)
+            else:
+                bars = plt.bar(range(len(value_counts.head(10))), value_counts.head(10).values,
+                              color=sns.color_palette("viridis", 10))
+                plt.title(f'Top 10 {col} Distribution', fontsize=16, fontweight='bold', pad=20)
+                plt.xlabel(col, fontsize=14)
+                plt.ylabel('Count', fontsize=14)
+                plt.xticks(range(len(value_counts.head(10))), value_counts.head(10).index, rotation=45)
+                
+                # Add value labels
+                for bar, value in zip(bars, value_counts.head(10).values):
+                    plt.text(bar.get_x() + bar.get_width()/2, bar.get_height() + max(value_counts.head(10).values)*0.01,
+                           f'{value:,}', ha='center', va='bottom', fontweight='bold')
+                plt.grid(axis='y', alpha=0.3)
             
             chart_path = f'{col.lower().replace(" ", "_").replace("(", "").replace(")", "")}_distribution.png'
-            plt.savefig(chart_path, bbox_inches='tight', dpi=150)
+            plt.savefig(chart_path, bbox_inches='tight', dpi=300, facecolor='white')
             plt.close()
             chart_paths.append(chart_path)
     
-    # Chart 2: Distribution of first numeric column
+    
+    # Chart 2: Enhanced distribution of numeric columns with professional styling
     if len(numeric_cols) >= 1:
-        plt.figure(figsize=(10, 6))
-        plt.hist(df[numeric_cols[0]], bins=20, alpha=0.7, edgecolor='black')
-        plt.title(f'{numeric_cols[0]} Distribution')
-        plt.xlabel(numeric_cols[0])
-        plt.ylabel('Frequency')
-        chart_path = f'{numeric_cols[0].lower().replace(" ", "_").replace("(", "").replace(")", "")}_distribution.png'
-        plt.savefig(chart_path, bbox_inches='tight', dpi=150)
+        for i, col in enumerate(numeric_cols[:2]):  # Show top 2 numeric columns
+            plt.figure(figsize=(12, 8))
+            
+            # Create subplot with histogram and box plot
+            fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 10), height_ratios=[3, 1])
+            
+            # Histogram with KDE
+            data = df[col].dropna()
+            ax1.hist(data, bins=30, alpha=0.7, edgecolor='black', color='skyblue', density=True)
+            
+            # Add KDE curve
+            try:
+                from scipy import stats
+                kde = stats.gaussian_kde(data)
+                x_range = np.linspace(data.min(), data.max(), 100)
+                ax1.plot(x_range, kde(x_range), color='red', linewidth=2, label='KDE')
+                ax1.legend()
+            except:
+                pass
+            
+            ax1.set_title(f'{col} Distribution Analysis', fontsize=16, fontweight='bold', pad=20)
+            ax1.set_xlabel(col, fontsize=14)
+            ax1.set_ylabel('Density', fontsize=14)
+            ax1.grid(alpha=0.3)
+            
+            # Box plot
+            ax2.boxplot(data, vert=False, patch_artist=True, 
+                       boxprops=dict(facecolor='lightblue', alpha=0.7))
+            ax2.set_xlabel(col, fontsize=14)
+            ax2.set_title('Box Plot (Outlier Detection)', fontsize=12)
+            ax2.grid(alpha=0.3)
+            
+            plt.tight_layout()
+            chart_path = f'{col.lower().replace(" ", "_").replace("(", "").replace(")", "")}_detailed_distribution.png'
+            plt.savefig(chart_path, bbox_inches='tight', dpi=300, facecolor='white')
+            plt.close()
+            chart_paths.append(chart_path)
+    
+    # Chart 3: Enhanced correlation heatmap
+    if len(numeric_cols) >= 2:
+        plt.figure(figsize=(12, 10))
+        correlation_matrix = df[numeric_cols].corr()
+        
+        # Create heatmap with better styling
+        mask = np.triu(np.ones_like(correlation_matrix, dtype=bool))
+        sns.heatmap(correlation_matrix, mask=mask, annot=True, cmap='RdBu_r', center=0,
+                   square=True, linewidths=0.5, cbar_kws={"shrink": 0.8}, fmt='.2f')
+        
+        plt.title('Correlation Matrix Heatmap', fontsize=16, fontweight='bold', pad=20)
+        plt.tight_layout()
+        chart_path = 'correlation_heatmap.png'
+        plt.savefig(chart_path, bbox_inches='tight', dpi=300, facecolor='white')
         plt.close()
         chart_paths.append(chart_path)
     
-    # Chart 3: Scatter plot of two numeric variables (if available)
+    # Chart 4: Enhanced scatter plot with trend line
     if len(numeric_cols) >= 2:
-        plt.figure(figsize=(10, 6))
+        plt.figure(figsize=(12, 8))
         x_col, y_col = numeric_cols[0], numeric_cols[1]
         
+        # Create scatter plot
         if categorical_cols:
             # Color by first categorical column if available
-            colors = plt.cm.Set1(np.linspace(0, 1, df[categorical_cols[0]].nunique()))
-            for i, category in enumerate(df[categorical_cols[0]].unique()):
+            for i, category in enumerate(df[categorical_cols[0]].unique()[:8]):  # Limit to 8 categories
                 mask = df[categorical_cols[0]] == category
                 plt.scatter(df[mask][x_col], df[mask][y_col], 
-                           c=[colors[i]], label=category, alpha=0.6)
-            plt.legend()
+                           label=str(category)[:15] + '...' if len(str(category)) > 15 else str(category), 
+                           alpha=0.7, s=50)
+            plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left')
             title = f'{y_col} vs {x_col} by {categorical_cols[0]}'
         else:
-            plt.scatter(df[x_col], df[y_col], alpha=0.6)
+            plt.scatter(df[x_col], df[y_col], alpha=0.7, s=50, color='steelblue')
             title = f'{y_col} vs {x_col}'
         
-        plt.title(title)
-        plt.xlabel(x_col)
-        plt.ylabel(y_col)
-        chart_path = f'{y_col.lower().replace(" ", "_").replace("(", "").replace(")", "")}_vs_{x_col.lower().replace(" ", "_").replace("(", "").replace(")", "")}.png'
-        plt.savefig(chart_path, bbox_inches='tight', dpi=150)
+        # Add trend line
+        try:
+            z = np.polyfit(df[x_col].dropna(), df[y_col].dropna(), 1)
+            p = np.poly1d(z)
+            plt.plot(df[x_col], p(df[x_col]), "r--", alpha=0.8, linewidth=2, label='Trend Line')
+            if not categorical_cols:
+                plt.legend()
+        except:
+            pass
+        
+        plt.title(title, fontsize=16, fontweight='bold', pad=20)
+        plt.xlabel(x_col, fontsize=14)
+        plt.ylabel(y_col, fontsize=14)
+        plt.grid(alpha=0.3)
+        chart_path = f'{y_col.lower().replace(" ", "_").replace("(", "").replace(")", "")}_vs_{x_col.lower().replace(" ", "_").replace("(", "").replace(")", "")}_enhanced.png'
+        plt.savefig(chart_path, bbox_inches='tight', dpi=300, facecolor='white')
         plt.close()
         chart_paths.append(chart_path)
     
-    # Chart 4: Box plot of numeric variables by categorical (if both exist)
+    # Chart 5: Enhanced box plot analysis
     if len(numeric_cols) >= 1 and len(categorical_cols) >= 1:
-        plt.figure(figsize=(8, 6))
-        df.boxplot(column=numeric_cols[0], by=categorical_cols[0])
-        plt.title(f'{numeric_cols[0]} Distribution by {categorical_cols[0]}')
-        plt.ylabel(numeric_cols[0])
-        chart_path = f'{numeric_cols[0].lower().replace(" ", "_").replace("(", "").replace(")", "")}_boxplot.png'
-        plt.savefig(chart_path, bbox_inches='tight', dpi=150)
+        plt.figure(figsize=(14, 8))
+        
+        # Use seaborn for better box plots
+        sns.boxplot(data=df, x=categorical_cols[0], y=numeric_cols[0], palette="Set2")
+        plt.title(f'{numeric_cols[0]} Distribution by {categorical_cols[0]}', fontsize=16, fontweight='bold', pad=20)
+        plt.xlabel(categorical_cols[0], fontsize=14)
+        plt.ylabel(numeric_cols[0], fontsize=14)
+        plt.xticks(rotation=45)
+        plt.grid(axis='y', alpha=0.3)
+        
+        chart_path = f'{numeric_cols[0].lower().replace(" ", "_").replace("(", "").replace(")", "")}_boxplot_enhanced.png'
+        plt.savefig(chart_path, bbox_inches='tight', dpi=300, facecolor='white')
         plt.close()
         chart_paths.append(chart_path)
+    
+    # Chart 6: Time series analysis if date columns exist
+    if date_cols and numeric_cols:
+        for date_col in date_cols[:1]:  # Process first date column
+            for num_col in numeric_cols[:1]:  # Process first numeric column
+                plt.figure(figsize=(14, 8))
+                
+                # Aggregate data by date/month
+                if df[date_col].dtype == 'object':
+                    # Group by categorical date (like month names)
+                    grouped = df.groupby(date_col)[num_col].agg(['mean', 'count']).reset_index()
+                    
+                    # Order months if they are month names
+                    month_order = ['January', 'February', 'March', 'April', 'May', 'June',
+                                  'July', 'August', 'September', 'October', 'November', 'December']
+                    
+                    # Try to order months
+                    try:
+                        ordered_data = []
+                        for month in month_order:
+                            for _, row in grouped.iterrows():
+                                if month.lower() in str(row[date_col]).lower() or month[:3].lower() in str(row[date_col]).lower():
+                                    ordered_data.append(row)
+                                    break
+                        
+                        if ordered_data:
+                            ordered_df = pd.DataFrame(ordered_data)
+                            plt.plot(range(len(ordered_df)), ordered_df['mean'], marker='o', 
+                                   linewidth=3, markersize=8, color='steelblue')
+                            plt.xticks(range(len(ordered_df)), [str(x)[:10] for x in ordered_df[date_col]], rotation=45)
+                            plt.title(f'{num_col} Trend Over {date_col}', fontsize=16, fontweight='bold', pad=20)
+                            plt.xlabel(date_col, fontsize=14)
+                            plt.ylabel(f'Average {num_col}', fontsize=14)
+                            plt.grid(alpha=0.3)
+                            
+                            chart_path = f'{num_col.lower().replace(" ", "_")}_timeseries.png'
+                            plt.savefig(chart_path, bbox_inches='tight', dpi=300, facecolor='white')
+                            plt.close()
+                            chart_paths.append(chart_path)
+                    except:
+                        pass
     
     return chart_paths
 
@@ -194,27 +368,46 @@ def html_to_pdf(html_content, output_path, stats=None, logs=None, dataset_name="
                 story.append(Paragraph(stats_text, styles['Normal']))
                 story.append(Spacer(1, 10))
     
-    # Visualizations section
-    story.append(Paragraph("Data Visualizations", styles['Heading2']))
-    viz_text = """The following charts provide visual insights into the data patterns and distributions:"""
+    # Visualizations section with enhanced layout
+    story.append(Paragraph("Enhanced Data Visualizations", styles['Heading2']))
+    viz_text = """The following professional charts provide comprehensive visual insights into data patterns, 
+    distributions, correlations, and trends. Each visualization is optimized for clarity and statistical accuracy."""
     story.append(Paragraph(viz_text, styles['Normal']))
     story.append(Spacer(1, 15))
     
-    # Add charts dynamically - only use the ones generated for this specific dataset
+    # Add charts dynamically with better descriptions
     if chart_paths:
+        chart_counter = 1
         for chart_file in chart_paths:
             if os.path.exists(chart_file):
                 try:
-                    # Create description based on filename
+                    # Create detailed description based on filename
                     chart_name = chart_file.replace('.png', '').replace('_', ' ').title()
-                    description = f"{chart_name}: Visual analysis showing patterns and distributions in the data."
                     
-                    story.append(Paragraph(description, styles['Normal']))
+                    # Enhanced descriptions for specific chart types
+                    if 'monthly' in chart_file or 'timeseries' in chart_file:
+                        description = f"Chart {chart_counter}: {chart_name} - Time-based analysis showing seasonal patterns and trends across months with proper chronological ordering."
+                    elif 'correlation' in chart_file:
+                        description = f"Chart {chart_counter}: {chart_name} - Statistical correlation analysis revealing relationships between numeric variables using color-coded heatmap visualization."
+                    elif 'distribution' in chart_file:
+                        description = f"Chart {chart_counter}: {chart_name} - Statistical distribution analysis with histogram, density curve, and outlier detection via box plot."
+                    elif 'boxplot' in chart_file:
+                        description = f"Chart {chart_counter}: {chart_name} - Comparative analysis showing distribution differences across categories with quartile visualization."
+                    elif 'enhanced' in chart_file:
+                        description = f"Chart {chart_counter}: {chart_name} - Scatter plot analysis with trend line regression and categorical grouping for pattern identification."
+                    else:
+                        description = f"Chart {chart_counter}: {chart_name} - Visual analysis showing patterns and distributions in the data."
+                    
+                    story.append(Paragraph(description, styles['Heading3']))
                     story.append(Spacer(1, 5))
-                    img = Image(chart_file, width=450, height=300)
+                    
+                    # Larger, higher quality images
+                    img = Image(chart_file, width=500, height=350)
                     story.append(img)
-                    story.append(Spacer(1, 15))
-                except:
+                    story.append(Spacer(1, 20))
+                    chart_counter += 1
+                except Exception as e:
+                    print(f"Error adding chart {chart_file}: {e}")
                     pass
     
     # Conclusions
